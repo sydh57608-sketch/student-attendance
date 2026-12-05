@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تسجيل حضور الطالب</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 20px;
+    }
+    .box {
+      max-width: 450px;
+      margin: 40px auto;
+      background: #fff;
+      padding: 24px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    h2 {
+      margin-top: 0;
+    }
+    input, button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 10px;
+      border-radius: 6px;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+    input {
+      border: 1px solid #cbd5e1;
+    }button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+    .msg {
+      margin-top: 14px;
+      font-weight: bold;
+      color: #15803d;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>تسجيل الحضور</h2>
+    <form id="attendanceForm">
+      <input type="text" id="studentName" placeholder="الاسم الثلاثي" required />
+      <input type="text" id="studentId" placeholder="الرقم الجامعي / القيد" required />
+      <button type="submit" id="submitBtn">تأكيد الحضور</button>
+    </form>
+    <div class="msg" id="message"></div>
+  </div>
+
+  <script>
+    const DB_URL = "https://qr-attendance-e5e5d-default-rtdb.firebaseio.com/attendance.json";document.getElementById("attendanceForm").addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      const btn = document.getElementById("submitBtn");
+      const msgBox = document.getElementById("message");
+      const name = document.getElementById("studentName").value.trim();
+      const studentId = document.getElementById("studentId").value.trim();
+      const timeNow = new Date().toLocaleString("ar-IQ");
+
+      if (!name || !studentId) return;
+
+      btn.disabled = true;
+      msgBox.style.color = "#2563eb";
+      msgBox.textContent = "جاري إرسال الحضور...";
+
+      try {
+        const response = await fetch(DB_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name,
+            studentId: studentId,
+            time: timeNow
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error("فشل الإرسال");
+        }
+
+        msgBox.style.color = "#15803d";
+        msgBox.textContent = "تم تسجيل حضورك بنجاح: " + name;
+        document.getElementById("attendanceForm").reset();
+      } catch (err) {
+        msgBox.style.color = "#dc2626";
+        msgBox.textContent = "تعذر إرسال الحضور، تحقق من الإنترنت وحاول مجدداً.";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

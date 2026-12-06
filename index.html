@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -64,18 +65,21 @@
   </div>
 
   <script>
-    const DB_URL = "https://qr-attendance-e5e5d-default-rtdb.firebaseio.com/attendance.json"
+    const DB_URL = "https://qr-attendance-e5e5d-default-rtdb.firebaseio.com/attendance.json";
 
+const LECTURE_LAT = 32.51883;
+const LECTURE_LNG = 44.11873;
+const MAX_DISTANCE_METERS = 40;
 
 const ALLOWED_STUDENTS = [
   "احمد حميد ناصر حسين",
   "اسل باسم عبدالكاظم غانم",
   "امين زهير عمران عيسى",
-  "جعفر عباس حنون جساب",
+  "جعفر عباس حنون حساب",
   "جنات محمد عبدالكاظم جاسم",
   "حسن علي حسين كاظم",
   "حسين احمد جاسم محمد",
-  "حسنین فلاح محمد حسين ابراهيم",
+  "حسين فلاح محمد حسين ابراهيم",
   "حسين علي حسين عمران",
   "حسين محمد باقر حسين خضير",
   "حيدر فلاح حسن فليح",
@@ -115,53 +119,141 @@ const ALLOWED_STUDENTS = [
   "يسرى ياسر مهدي دويج"
 ];
 
-const nameSelect = document.getElementById("studentName");
-ALLOWED_STUDENTS.forEach((stName) => {
+const selectEl = document.getElementById("studentName");
+ALLOWED_STUDENTS.forEach((name) => {
   const opt = document.createElement("option");
-  opt.value = stName;
-  opt.textContent = stName;
-  nameSelect.appendChild(opt);
+  opt.value = name;
+  opt.textContent = name;
+  selectEl.appendChild(opt);
 });
-document.getElementById("attendanceForm").addEventListener("submit", async function(event) {
-      event.preventDefault();
 
-      const btn = document.getElementById("submitBtn");
-      const msgBox = document.getElementById("message");
-      const name = document.getElementById("studentName").value.trim();
-      const studentId = document.getElementById("studentId").value.trim();
-      const timeNow = new Date().toLocaleString("ar-IQ");
+function getTodayKey() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" });
+}
 
-      if (!name || !studentId) return;
+function getDistanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
-      btn.disabled = true;
-      msgBox.style.color = "#2563eb";
-      msgBox.textContent = "جاري إرسال الحضور...";
+function getStudentLocation() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("المتصفح لا يدعم تحديد الموقع الجغرافي."));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve(pos.coords),
+      () => reject(new Error("يرجى تفعيل الموقع (GPS) والسماح بالوصول للموقع لتسجيل الحضور.")),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  });
+}
 
-      try {
-        const response = await fetch(DB_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: name,
-            studentId: studentId,
-            time: timeNow
-          })
-        });
+document.getElementById("attendanceForm").addEventListener("submit", async function (event) {
+  event.preventDefault();
 
-        if (!response.ok) {
-          throw new Error("فشل الإرسال");
-        }
+  const btn = document.getElementById("submitBtn");
+  const msgBox = document.getElementById("message");
+  const name = document.getElementById("studentName").value.trim();
+  const studentId = document.getElementById("studentId").value.trim();
 
-        msgBox.style.color = "#15803d";
-        msgBox.textContent = "تم تسجيل حضورك بنجاح: " + name;
-        document.getElementById("attendanceForm").reset();
-      } catch (err) {
+  if (!name || !ALLOWED_STUDENTS.includes(name) || !studentId) {
+    msgBox.style.color = "#dc2626";
+    msgBox.textContent = "يرجى اختيار اسم صحيح من القائمة وإدخال الرقم الجامعي / القيد.";
+    return;
+  }
+
+  const todayKey = getTodayKey();
+  const timeNow = new Date().toLocaleString("ar-IQ", { timeZone: "Asia/Baghdad" });
+
+  btn.disabled = true;
+  msgBox.style.color = "#2563eb";
+  msgBox.textContent = "جاري التحقق من الموقع والسجل اليومي...";
+
+  let coords;
+  try {
+    coords = await getStudentLocation();
+  } catch (locErr) {
+    msgBox.style.color = "#dc2626";
+    msgBox.textContent = locErr.message;
+    btn.disabled = false;
+    return;
+  }
+
+  const distance = getDistanceMeters(
+    coords.latitude,
+    coords.longitude,
+    LECTURE_LAT,
+    LECTURE_LNG
+  );
+
+  if (distance > MAX_DISTANCE_METERS) {
+    msgBox.style.color = "#dc2626";
+    msgBox.textContent = `عذراً، أنت خارج نطاق القاعة (${Math.round(distance)} متر).`;
+    btn.disabled = false;
+    return;
+  }
+
+  try {
+    const res = await fetch(DB_URL);
+    const data = await res.json();
+
+    if (data && typeof data === "object") {
+      const records = Object.values(data);
+      const alreadyRegistered = records.some((item) => {
+        if (!item) return false;
+        const sameDay =
+          item.dayKey === todayKey ||
+          (typeof item.timeNow === "string" &&
+            item.timeNow.includes(new Date().toLocaleDateString("ar-IQ", { timeZone: "Asia/Baghdad" })));
+        const sameStudent =
+          (item.name && item.name.trim() === name) ||
+          (item.studentId && String(item.studentId).trim() === studentId);
+        return sameDay && sameStudent;
+      });
+
+      if (alreadyRegistered) {
         msgBox.style.color = "#dc2626";
-        msgBox.textContent = "تعذر إرسال الحضور، تحقق من الإنترنت وحاول مجدداً.";
-      } finally {
+        msgBox.textContent = "تم تسجيل حضورك مسبقاً اليوم، لا يُسمح بتكرار التسجيل في نفس اليوم.";
         btn.disabled = false;
+        return;
       }
+    }
+
+    const postRes = await fetch(DB_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        studentId,
+        dayKey: todayKey,
+        timeNow,
+        distanceMeters: Math.round(distance)
+      })
     });
+
+    if (!postRes.ok) throw new Error("Network error");
+
+    msgBox.style.color = "#15803d";
+    msgBox.textContent = "تم تسجيل حضورك بنجاح.";
+    document.getElementById("attendanceForm").reset();
+  } catch (err) {
+    msgBox.style.color = "#dc2626";
+    msgBox.textContent = "حدث خطأ أثناء الاتصال بقاعدة البيانات، حاول مرة أخرى.";
+  } finally {
+    btn.disabled = false;
+  }
+});
   </script>
 </body>
 </html>

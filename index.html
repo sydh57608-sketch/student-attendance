@@ -54,15 +54,75 @@
   <div class="box">
     <h2>تسجيل الحضور</h2>
     <form id="attendanceForm">
-      <input type="text" id="studentName" placeholder="الاسم الثلاثي" required />
-      <input type="text" id="studentId" placeholder="الرقم الجامعي / القيد" required />
+<select id="studentName" required>
+  <option value="">اختر الاسم الثلاثي من القائمة</option>
+</select> 
+     <input type="text" id="studentId" placeholder="الرقم الجامعي / القيد" required />
       <button type="submit" id="submitBtn">تأكيد الحضور</button>
     </form>
     <div class="msg" id="message"></div>
   </div>
 
   <script>
-    const DB_URL = "https://qr-attendance-e5e5d-default-rtdb.firebaseio.com/attendance.json";document.getElementById("attendanceForm").addEventListener("submit", async function(event) {
+    const DB_URL = "https://qr-attendance-e5e5d-default-rtdb.firebaseio.com/attendance.json"
+
+
+const ALLOWED_STUDENTS = [
+  "احمد حميد ناصر حسين",
+  "اسل باسم عبدالكاظم غانم",
+  "امين زهير عمران عيسى",
+  "جعفر عباس حنون جساب",
+  "جنات محمد عبدالكاظم جاسم",
+  "حسن علي حسين كاظم",
+  "حسين احمد جاسم محمد",
+  "حسنین فلاح محمد حسين ابراهيم",
+  "حسين علي حسين عمران",
+  "حسين محمد باقر حسين خضير",
+  "حيدر فلاح حسن فليح",
+  "رؤى جاسم محمد حسن",
+  "زهراء حسين عبد الزهرة حسن",
+  "زينب عادل جاسم محمد",
+  "سبأ اكرم فاضل صالح",
+  "صدر الدين عماد جليل عجم",
+  "علي الهادي صالح عباس ناصر",
+  "علي خلف واوي خوينس",
+  "علي عصام عزيز محي",
+  "فاطمه قاسم جابر صهيود",
+  "كاظم رعد عبد الحر جعاطه",
+  "كريم ميثم حسن خليف",
+  "لؤي عدي صالح صخيل",
+  "ماهر سالم جياد جواد",
+  "محمد باقر زيدون طارق جادر",
+  "محمد خالد كاظم محمد",
+  "محمد صلاح عدنان مرزوق",
+  "محمد علي ميثم شعلان درويش",
+  "مرتضى رزاق صاحب كاظم",
+  "مريم محمود عبد عون حسين",
+  "مصطفى علي بهاز كزار",
+  "مصطفى مهدي حميد حسين",
+  "مهدي صالح حمزه شهيد",
+  "مؤمل حميد نعيم بوهان",
+  "ورود غسان سامي عباس",
+  "ياسين زغير شهاب زغير",
+  "حسين احمد حمزه خريف",
+  "حيدر ظافر عزيز اسعيد",
+  "حيدر كرار علاء حسين",
+  "طه عامر موسى منفي",
+  "علي جابر محمد فرعون",
+  "علي محمد مهدي علوان",
+  "محمد احمد حسن ناجي",
+  "نبأ اسماعيل علي عبيد",
+  "يسرى ياسر مهدي دويج"
+];
+
+const nameSelect = document.getElementById("studentName");
+ALLOWED_STUDENTS.forEach((stName) => {
+  const opt = document.createElement("option");
+  opt.value = stName;
+  opt.textContent = stName;
+  nameSelect.appendChild(opt);
+});
+document.getElementById("attendanceForm").addEventListener("submit", async function(event) {
       event.preventDefault();
 
       const btn = document.getElementById("submitBtn");
